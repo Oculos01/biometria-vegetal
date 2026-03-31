@@ -1,296 +1,128 @@
-import { useState, useEffect, useRef } from "react";
-import { base44 } from "@/api/base44Client";
-import { Ruler, Camera, Plus, History, ChevronDown } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { toast } from "sonner";
-import moment from "moment";
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biometria Vegetal Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+    <div class="max-w-md mx-auto pb-20">
+        <div class="bg-white p-6 border-b border-slate-200 sticky top-0 z-10">
+            <h2 class="text-xl font-bold text-slate-800">Coleta de Biometria</h2>
+            <p class="text-xs text-slate-500 mt-1">UNESP - Jaboticabal | Modo Offline</p>
+        </div>
 
-export default function BiometryCollection() {
-  const urlParams = new URLSearchParams(window.location.search);
-  const preselectedExp = urlParams.get("experiment") || "";
-  const fileInputRef = useRef(null);
+        <div class="p-4 space-y-6">
+            <div class="space-y-3">
+                <div>
+                    <label class="text-[10px] font-bold uppercase text-slate-400 ml-1">ID da Planta / Tratamento</label>
+                    <input type="text" id="planta_id" class="w-full h-12 bg-white border border-slate-200 rounded-xl px-4 focus:ring-2 focus:ring-green-500 outline-none transition-all" placeholder="Ex: T1-P05">
+                </div>
+            </div>
 
-  const [experiments, setExperiments] = useState([]);
-  const [plants, setPlants] = useState([]);
-  const [history, setHistory] = useState([]);
-  const [selectedExp, setSelectedExp] = useState(preselectedExp);
-  const [selectedPlant, setSelectedPlant] = useState("");
-  const [showHistory, setShowHistory] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [loading, setLoading] = useState(true);
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-white p-3 rounded-xl border border-slate-200">
+                    <label class="text-[10px] font-bold text-slate-400 flex items-center gap-1 mb-1">
+                        <i data-lucide="ruler" class="w-3 h-3 text-green-600"></i> ALTURA (CM)
+                    </label>
+                    <input type="number" id="altura" step="0.1" class="w-full text-lg font-mono outline-none" placeholder="0.0">
+                </div>
+                <div class="bg-white p-3 rounded-xl border border-slate-200">
+                    <label class="text-[10px] font-bold text-slate-400 flex items-center gap-1 mb-1">
+                        <i data-lucide="leaf" class="w-3 h-3 text-green-600"></i> Nº FOLHAS
+                    </label>
+                    <input type="number" id="folhas" class="w-full text-lg font-mono outline-none" placeholder="0">
+                </div>
+                <div class="bg-white p-3 rounded-xl border border-slate-200">
+                    <label class="text-[10px] font-bold text-slate-400 flex items-center gap-1 mb-1">
+                        <i data-lucide="weight" class="w-3 h-3 text-green-600"></i> M. FRESCA (G)
+                    </label>
+                    <input type="number" id="massa_f" step="0.01" class="w-full text-lg font-mono outline-none" placeholder="0.00">
+                </div>
+                <div class="bg-white p-3 rounded-xl border border-slate-200">
+                    <label class="text-[10px] font-bold text-slate-400 flex items-center gap-1 mb-1">
+                        <i data-lucide="droplet" class="w-3 h-3 text-green-600"></i> M. SECA (G)
+                    </label>
+                    <input type="number" id="massa_s" step="0.01" class="w-full text-lg font-mono outline-none" placeholder="0.00">
+                </div>
+            </div>
 
-  const [form, setForm] = useState({
-    height_cm: "",
-    num_leaves: "",
-    fresh_mass_g: "",
-    dry_mass_g: "",
-    photo_url: "",
-    notes: "",
-  });
+            <button onclick="salvar()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 rounded-2xl shadow-lg shadow-green-200 flex items-center justify-center gap-2 transition-all active:scale-95">
+                <i data-lucide="plus-circle"></i> Registrar Biometria
+            </button>
 
-  useEffect(() => {
-    base44.entities.Experiment.filter({ status: "active" }, "-created_date", 50).then(exps => {
-      setExperiments(exps);
-      setLoading(false);
-    });
-  }, []);
+            <div class="pt-4">
+                <div class="flex items-center justify-between mb-3 px-1">
+                    <h3 class="text-sm font-bold text-slate-700 flex items-center gap-2">
+                        <i data-lucide="history" class="w-4 h-4"></i> Coletas Recentes
+                    </h3>
+                    <button onclick="exportar()" class="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded-full flex items-center gap-1">
+                        <i data-lucide="download" class="w-3 h-3"></i> Exportar CSV
+                    </button>
+                </div>
+                <div id="listagem" class="space-y-2"></div>
+            </div>
+        </div>
+    </div>
 
-  useEffect(() => {
-    if (selectedExp) {
-      base44.entities.Plant.filter({ experiment_id: selectedExp }, "treatment_number", 999).then(setPlants);
-      base44.entities.BiometryData.filter({ experiment_id: selectedExp }, "-created_date", 20).then(setHistory);
-    }
-  }, [selectedExp]);
+    <script>
+        lucide.createIcons();
+        let db = JSON.parse(localStorage.getItem('unesp_bio_db') || '[]');
 
-  const updateField = (key, val) => setForm(prev => ({ ...prev, [key]: val }));
+        function salvar() {
+            const planta = document.getElementById('planta_id').value;
+            if(!planta) return alert("Informe o ID da Planta!");
 
-  const handlePhoto = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    const { file_url } = await base44.integrations.Core.UploadFile({ file });
-    updateField("photo_url", file_url);
-    setUploading(false);
-    toast.success("Foto enviada!");
-  };
+            const registro = {
+                id: Date.now(),
+                planta,
+                alt: document.getElementById('altura').value || '-',
+                folhas: document.getElementById('folhas').value || '-',
+                mf: document.getElementById('massa_f').value || '-',
+                ms: document.getElementById('massa_s').value || '-',
+                hora: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
+            };
 
-  const handleSubmit = async () => {
-    if (!selectedExp || !selectedPlant) {
-      toast.error("Selecione experimento e planta");
-      return;
-    }
+            db.unshift(registro);
+            localStorage.setItem('unesp_bio_db', JSON.stringify(db));
+            
+            // Limpar campos
+            ['planta_id', 'altura', 'folhas', 'massa_f', 'massa_s'].forEach(id => document.getElementById(id).value = '');
+            render();
+        }
 
-    setSaving(true);
-    const plant = plants.find(p => p.id === selectedPlant);
+        function render() {
+            const container = document.getElementById('listagem');
+            container.innerHTML = db.map(item => `
+                <div class="bg-white p-3 rounded-xl border border-slate-200 flex justify-between items-center animate-in fade-in slide-in-from-bottom-2">
+                    <div>
+                        <p class="text-xs font-bold text-slate-800">${item.planta}</p>
+                        <p class="text-[10px] text-slate-400">Alt: ${item.alt}cm | Folhas: ${item.folhas} | MF: ${item.mf}g</p>
+                    </div>
+                    <span class="text-[10px] font-mono text-slate-400">${item.hora}</span>
+                </div>
+            `).join('');
+        }
 
-    await base44.entities.BiometryData.create({
-      experiment_id: selectedExp,
-      plant_id: selectedPlant,
-      plant_code: plant?.plant_code || "",
-      date: new Date().toISOString().split("T")[0],
-      height_cm: form.height_cm ? parseFloat(form.height_cm) : null,
-      num_leaves: form.num_leaves ? parseInt(form.num_leaves) : null,
-      fresh_mass_g: form.fresh_mass_g ? parseFloat(form.fresh_mass_g) : null,
-      dry_mass_g: form.dry_mass_g ? parseFloat(form.dry_mass_g) : null,
-      photo_url: form.photo_url || null,
-      notes: form.notes || null,
-    });
+        function exportar() {
+            if(db.length === 0) return alert("Nenhum dado para exportar!");
+            let csv = "Planta,Altura,Folhas,MassaFresca,MassaSeca\n";
+            db.forEach(i => csv += `${i.planta},${i.alt},${i.folhas},${i.mf},${i.ms}\n`);
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `biometria_${new Date().toLocaleDateString()}.csv`;
+            a.click();
+        }
 
-    toast.success("Biometria registrada!");
-    setForm({ height_cm: "", num_leaves: "", fresh_mass_g: "", dry_mass_g: "", photo_url: "", notes: "" });
-    setSaving(false);
-
-    const updated = await base44.entities.BiometryData.filter({ experiment_id: selectedExp }, "-created_date", 20);
-    setHistory(updated);
-  };
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="w-6 h-6 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold tracking-tight">Coleta de Biometria</h2>
-        <p className="text-sm text-muted-foreground mt-0.5">Registre medições das plantas</p>
-      </div>
-
-      {/* Selectors */}
-      <div className="space-y-3">
-        <div>
-          <Label className="text-xs">Experimento</Label>
-          <Select value={selectedExp} onValueChange={setSelectedExp}>
-            <SelectTrigger className="mt-1 h-11 rounded-xl">
-              <SelectValue placeholder="Selecione o experimento" />
-            </SelectTrigger>
-            <SelectContent>
-              {experiments.map(exp => (
-                <SelectItem key={exp.id} value={exp.id}>{exp.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {selectedExp && (
-          <div>
-            <Label className="text-xs">Planta</Label>
-            <Select value={selectedPlant} onValueChange={setSelectedPlant}>
-              <SelectTrigger className="mt-1 h-11 rounded-xl">
-                <SelectValue placeholder="Selecione a planta" />
-              </SelectTrigger>
-              <SelectContent>
-                {plants.map(p => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.plant_code} {p.base44_id ? `(${p.base44_id})` : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
-      </div>
-
-      {/* Measurement fields */}
-      {selectedPlant && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label className="text-xs flex items-center gap-1">
-                <Ruler className="h-3 w-3 text-primary" /> Altura (cm)
-              </Label>
-              <Input
-                type="number"
-                step="0.1"
-                placeholder="15.5"
-                value={form.height_cm}
-                onChange={e => updateField("height_cm", e.target.value)}
-                className="mt-1 h-11 rounded-xl text-center font-mono"
-              />
-            </div>
-            <div>
-              <Label className="text-xs">Nº de Folhas</Label>
-              <Input
-                type="number"
-                placeholder="8"
-                value={form.num_leaves}
-                onChange={e => updateField("num_leaves", e.target.value)}
-                className="mt-1 h-11 rounded-xl text-center font-mono"
-              />
-            </div>
-            <div>
-              <Label className="text-xs">Massa Fresca (g)</Label>
-              <Input
-                type="number"
-                step="0.01"
-                placeholder="120.5"
-                value={form.fresh_mass_g}
-                onChange={e => updateField("fresh_mass_g", e.target.value)}
-                className="mt-1 h-11 rounded-xl text-center font-mono"
-              />
-            </div>
-            <div>
-              <Label className="text-xs">Massa Seca (g)</Label>
-              <Input
-                type="number"
-                step="0.01"
-                placeholder="12.3"
-                value={form.dry_mass_g}
-                onChange={e => updateField("dry_mass_g", e.target.value)}
-                className="mt-1 h-11 rounded-xl text-center font-mono"
-              />
-            </div>
-          </div>
-
-          {/* Photo */}
-          <div>
-            <Label className="text-xs">Foto da Planta</Label>
-            <input
-              type="file"
-              accept="image/*"
-              capture="environment"
-              ref={fileInputRef}
-              className="hidden"
-              onChange={handlePhoto}
-            />
-            {form.photo_url ? (
-              <div className="mt-2 relative rounded-xl overflow-hidden border border-border">
-                <img src={form.photo_url} alt="Planta" className="w-full h-48 object-cover" />
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="absolute bottom-2 right-2 rounded-lg text-xs"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  Trocar foto
-                </Button>
-              </div>
-            ) : (
-              <Button
-                variant="outline"
-                className="w-full h-24 rounded-xl mt-1 gap-2 border-dashed"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={uploading}
-              >
-                {uploading ? (
-                  <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-                ) : (
-                  <>
-                    <Camera className="h-5 w-5" />
-                    <span>Tirar ou escolher foto</span>
-                  </>
-                )}
-              </Button>
-            )}
-          </div>
-
-          {/* Notes */}
-          <div>
-            <Label className="text-xs">Observações</Label>
-            <Textarea
-              placeholder="Observações adicionais..."
-              value={form.notes}
-              onChange={e => updateField("notes", e.target.value)}
-              className="mt-1 rounded-xl min-h-[60px]"
-            />
-          </div>
-
-          <Button className="w-full h-12 rounded-xl font-semibold gap-2" onClick={handleSubmit} disabled={saving}>
-            {saving ? (
-              <div className="w-5 h-5 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
-            ) : (
-              <>
-                <Plus className="h-4 w-4" />
-                Registrar Biometria
-              </>
-            )}
-          </Button>
-        </div>
-      )}
-
-      {/* History */}
-      {selectedExp && history.length > 0 && (
-        <div className="space-y-3">
-          <button
-            onClick={() => setShowHistory(!showHistory)}
-            className="flex items-center gap-2 text-sm font-semibold text-muted-foreground w-full"
-          >
-            <History className="h-4 w-4" />
-            Coletas Recentes ({history.length})
-            <ChevronDown className={`h-4 w-4 ml-auto transition-transform ${showHistory ? "rotate-180" : ""}`} />
-          </button>
-
-          {showHistory && (
-            <div className="space-y-2">
-              {history.map(h => (
-                <div key={h.id} className="rounded-xl border border-border bg-card p-3">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-mono text-xs font-semibold">{h.plant_code}</span>
-                    <span className="text-[10px] text-muted-foreground">{moment(h.date).format("DD/MM")}</span>
-                  </div>
-                  <div className="flex flex-wrap gap-3 text-xs">
-                    {h.height_cm != null && <span>Alt: <b>{h.height_cm}cm</b></span>}
-                    {h.num_leaves != null && <span>Folhas: <b>{h.num_leaves}</b></span>}
-                    {h.fresh_mass_g != null && <span>MF: <b>{h.fresh_mass_g}g</b></span>}
-                    {h.dry_mass_g != null && <span>MS: <b>{h.dry_mass_g}g</b></span>}
-                  </div>
-                  {h.photo_url && (
-                    <img src={h.photo_url} alt="Planta" className="w-full h-24 object-cover rounded-lg mt-2" />
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
+        render();
+    </script>
+</body>
+</html>
