@@ -1,0 +1,296 @@
+import { useState, useEffect, useRef } from "react";
+import { base44 } from "@/api/base44Client";
+import { Ruler, Camera, Plus, History, ChevronDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "sonner";
+import moment from "moment";
+
+export default function BiometryCollection() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const preselectedExp = urlParams.get("experiment") || "";
+  const fileInputRef = useRef(null);
+
+  const [experiments, setExperiments] = useState([]);
+  const [plants, setPlants] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [selectedExp, setSelectedExp] = useState(preselectedExp);
+  const [selectedPlant, setSelectedPlant] = useState("");
+  const [showHistory, setShowHistory] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const [form, setForm] = useState({
+    height_cm: "",
+    num_leaves: "",
+    fresh_mass_g: "",
+    dry_mass_g: "",
+    photo_url: "",
+    notes: "",
+  });
+
+  useEffect(() => {
+    base44.entities.Experiment.filter({ status: "active" }, "-created_date", 50).then(exps => {
+      setExperiments(exps);
+      setLoading(false);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (selectedExp) {
+      base44.entities.Plant.filter({ experiment_id: selectedExp }, "treatment_number", 999).then(setPlants);
+      base44.entities.BiometryData.filter({ experiment_id: selectedExp }, "-created_date", 20).then(setHistory);
+    }
+  }, [selectedExp]);
+
+  const updateField = (key, val) => setForm(prev => ({ ...prev, [key]: val }));
+
+  const handlePhoto = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    const { file_url } = await base44.integrations.Core.UploadFile({ file });
+    updateField("photo_url", file_url);
+    setUploading(false);
+    toast.success("Foto enviada!");
+  };
+
+  const handleSubmit = async () => {
+    if (!selectedExp || !selectedPlant) {
+      toast.error("Selecione experimento e planta");
+      return;
+    }
+
+    setSaving(true);
+    const plant = plants.find(p => p.id === selectedPlant);
+
+    await base44.entities.BiometryData.create({
+      experiment_id: selectedExp,
+      plant_id: selectedPlant,
+      plant_code: plant?.plant_code || "",
+      date: new Date().toISOString().split("T")[0],
+      height_cm: form.height_cm ? parseFloat(form.height_cm) : null,
+      num_leaves: form.num_leaves ? parseInt(form.num_leaves) : null,
+      fresh_mass_g: form.fresh_mass_g ? parseFloat(form.fresh_mass_g) : null,
+      dry_mass_g: form.dry_mass_g ? parseFloat(form.dry_mass_g) : null,
+      photo_url: form.photo_url || null,
+      notes: form.notes || null,
+    });
+
+    toast.success("Biometria registrada!");
+    setForm({ height_cm: "", num_leaves: "", fresh_mass_g: "", dry_mass_g: "", photo_url: "", notes: "" });
+    setSaving(false);
+
+    const updated = await base44.entities.BiometryData.filter({ experiment_id: selectedExp }, "-created_date", 20);
+    setHistory(updated);
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-6 h-6 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-xl font-bold tracking-tight">Coleta de Biometria</h2>
+        <p className="text-sm text-muted-foreground mt-0.5">Registre medições das plantas</p>
+      </div>
+
+      {/* Selectors */}
+      <div className="space-y-3">
+        <div>
+          <Label className="text-xs">Experimento</Label>
+          <Select value={selectedExp} onValueChange={setSelectedExp}>
+            <SelectTrigger className="mt-1 h-11 rounded-xl">
+              <SelectValue placeholder="Selecione o experimento" />
+            </SelectTrigger>
+            <SelectContent>
+              {experiments.map(exp => (
+                <SelectItem key={exp.id} value={exp.id}>{exp.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {selectedExp && (
+          <div>
+            <Label className="text-xs">Planta</Label>
+            <Select value={selectedPlant} onValueChange={setSelectedPlant}>
+              <SelectTrigger className="mt-1 h-11 rounded-xl">
+                <SelectValue placeholder="Selecione a planta" />
+              </SelectTrigger>
+              <SelectContent>
+                {plants.map(p => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.plant_code} {p.base44_id ? `(${p.base44_id})` : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+      </div>
+
+      {/* Measurement fields */}
+      {selectedPlant && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label className="text-xs flex items-center gap-1">
+                <Ruler className="h-3 w-3 text-primary" /> Altura (cm)
+              </Label>
+              <Input
+                type="number"
+                step="0.1"
+                placeholder="15.5"
+                value={form.height_cm}
+                onChange={e => updateField("height_cm", e.target.value)}
+                className="mt-1 h-11 rounded-xl text-center font-mono"
+              />
+            </div>
+            <div>
+              <Label className="text-xs">Nº de Folhas</Label>
+              <Input
+                type="number"
+                placeholder="8"
+                value={form.num_leaves}
+                onChange={e => updateField("num_leaves", e.target.value)}
+                className="mt-1 h-11 rounded-xl text-center font-mono"
+              />
+            </div>
+            <div>
+              <Label className="text-xs">Massa Fresca (g)</Label>
+              <Input
+                type="number"
+                step="0.01"
+                placeholder="120.5"
+                value={form.fresh_mass_g}
+                onChange={e => updateField("fresh_mass_g", e.target.value)}
+                className="mt-1 h-11 rounded-xl text-center font-mono"
+              />
+            </div>
+            <div>
+              <Label className="text-xs">Massa Seca (g)</Label>
+              <Input
+                type="number"
+                step="0.01"
+                placeholder="12.3"
+                value={form.dry_mass_g}
+                onChange={e => updateField("dry_mass_g", e.target.value)}
+                className="mt-1 h-11 rounded-xl text-center font-mono"
+              />
+            </div>
+          </div>
+
+          {/* Photo */}
+          <div>
+            <Label className="text-xs">Foto da Planta</Label>
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              ref={fileInputRef}
+              className="hidden"
+              onChange={handlePhoto}
+            />
+            {form.photo_url ? (
+              <div className="mt-2 relative rounded-xl overflow-hidden border border-border">
+                <img src={form.photo_url} alt="Planta" className="w-full h-48 object-cover" />
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="absolute bottom-2 right-2 rounded-lg text-xs"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  Trocar foto
+                </Button>
+              </div>
+            ) : (
+              <Button
+                variant="outline"
+                className="w-full h-24 rounded-xl mt-1 gap-2 border-dashed"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading}
+              >
+                {uploading ? (
+                  <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+                ) : (
+                  <>
+                    <Camera className="h-5 w-5" />
+                    <span>Tirar ou escolher foto</span>
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
+
+          {/* Notes */}
+          <div>
+            <Label className="text-xs">Observações</Label>
+            <Textarea
+              placeholder="Observações adicionais..."
+              value={form.notes}
+              onChange={e => updateField("notes", e.target.value)}
+              className="mt-1 rounded-xl min-h-[60px]"
+            />
+          </div>
+
+          <Button className="w-full h-12 rounded-xl font-semibold gap-2" onClick={handleSubmit} disabled={saving}>
+            {saving ? (
+              <div className="w-5 h-5 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
+            ) : (
+              <>
+                <Plus className="h-4 w-4" />
+                Registrar Biometria
+              </>
+            )}
+          </Button>
+        </div>
+      )}
+
+      {/* History */}
+      {selectedExp && history.length > 0 && (
+        <div className="space-y-3">
+          <button
+            onClick={() => setShowHistory(!showHistory)}
+            className="flex items-center gap-2 text-sm font-semibold text-muted-foreground w-full"
+          >
+            <History className="h-4 w-4" />
+            Coletas Recentes ({history.length})
+            <ChevronDown className={`h-4 w-4 ml-auto transition-transform ${showHistory ? "rotate-180" : ""}`} />
+          </button>
+
+          {showHistory && (
+            <div className="space-y-2">
+              {history.map(h => (
+                <div key={h.id} className="rounded-xl border border-border bg-card p-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="font-mono text-xs font-semibold">{h.plant_code}</span>
+                    <span className="text-[10px] text-muted-foreground">{moment(h.date).format("DD/MM")}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-3 text-xs">
+                    {h.height_cm != null && <span>Alt: <b>{h.height_cm}cm</b></span>}
+                    {h.num_leaves != null && <span>Folhas: <b>{h.num_leaves}</b></span>}
+                    {h.fresh_mass_g != null && <span>MF: <b>{h.fresh_mass_g}g</b></span>}
+                    {h.dry_mass_g != null && <span>MS: <b>{h.dry_mass_g}g</b></span>}
+                  </div>
+                  {h.photo_url && (
+                    <img src={h.photo_url} alt="Planta" className="w-full h-24 object-cover rounded-lg mt-2" />
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
