@@ -3,126 +3,147 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Biometria Vegetal Pro</title>
+    <title>BioAgro Pro</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
-        body { font-family: 'Inter', sans-serif; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .nav-item.active { color: #16a34a; }
     </style>
 </head>
-<body class="bg-slate-50 min-h-screen">
-    <div class="max-w-md mx-auto pb-20">
-        <div class="bg-white p-6 border-b border-slate-200 sticky top-0 z-10">
-            <h2 class="text-xl font-bold text-slate-800">Coleta de Biometria</h2>
-            <p class="text-xs text-slate-500 mt-1">UNESP - Jaboticabal | Modo Offline</p>
+<body class="bg-slate-50 min-h-screen pb-24">
+
+    <div id="coleta" class="tab-content active">
+        <div class="bg-white p-6 border-b sticky top-0 z-10">
+            <h2 class="text-xl font-bold">Nova Coleta</h2>
+            <p class="text-xs text-slate-500">Registre os dados da planta agora</p>
         </div>
-
-        <div class="p-4 space-y-6">
-            <div class="space-y-3">
-                <div>
-                    <label class="text-[10px] font-bold uppercase text-slate-400 ml-1">ID da Planta / Tratamento</label>
-                    <input type="text" id="planta_id" class="w-full h-12 bg-white border border-slate-200 rounded-xl px-4 focus:ring-2 focus:ring-green-500 outline-none transition-all" placeholder="Ex: T1-P05">
-                </div>
+        <div class="p-4 space-y-4">
+            <div class="bg-white p-4 rounded-2xl shadow-sm border">
+                <label class="text-[10px] font-bold text-slate-400">IDENTIFICAÇÃO</label>
+                <input type="text" id="planta_id" class="w-full h-12 text-lg outline-none" placeholder="Ex: Bloco A - P01">
             </div>
-
             <div class="grid grid-cols-2 gap-3">
-                <div class="bg-white p-3 rounded-xl border border-slate-200">
-                    <label class="text-[10px] font-bold text-slate-400 flex items-center gap-1 mb-1">
-                        <i data-lucide="ruler" class="w-3 h-3 text-green-600"></i> ALTURA (CM)
-                    </label>
-                    <input type="number" id="altura" step="0.1" class="w-full text-lg font-mono outline-none" placeholder="0.0">
+                <div class="bg-white p-4 rounded-2xl shadow-sm border">
+                    <label class="text-[10px] font-bold text-slate-400">ALTURA (CM)</label>
+                    <input type="number" id="altura" class="w-full h-8 text-xl font-mono outline-none">
                 </div>
-                <div class="bg-white p-3 rounded-xl border border-slate-200">
-                    <label class="text-[10px] font-bold text-slate-400 flex items-center gap-1 mb-1">
-                        <i data-lucide="leaf" class="w-3 h-3 text-green-600"></i> Nº FOLHAS
-                    </label>
-                    <input type="number" id="folhas" class="w-full text-lg font-mono outline-none" placeholder="0">
-                </div>
-                <div class="bg-white p-3 rounded-xl border border-slate-200">
-                    <label class="text-[10px] font-bold text-slate-400 flex items-center gap-1 mb-1">
-                        <i data-lucide="weight" class="w-3 h-3 text-green-600"></i> M. FRESCA (G)
-                    </label>
-                    <input type="number" id="massa_f" step="0.01" class="w-full text-lg font-mono outline-none" placeholder="0.00">
-                </div>
-                <div class="bg-white p-3 rounded-xl border border-slate-200">
-                    <label class="text-[10px] font-bold text-slate-400 flex items-center gap-1 mb-1">
-                        <i data-lucide="droplet" class="w-3 h-3 text-green-600"></i> M. SECA (G)
-                    </label>
-                    <input type="number" id="massa_s" step="0.01" class="w-full text-lg font-mono outline-none" placeholder="0.00">
+                <div class="bg-white p-4 rounded-2xl shadow-sm border">
+                    <label class="text-[10px] font-bold text-slate-400">FOLHAS</label>
+                    <input type="number" id="folhas" class="w-full h-8 text-xl font-mono outline-none">
                 </div>
             </div>
-
-            <button onclick="salvar()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 rounded-2xl shadow-lg shadow-green-200 flex items-center justify-center gap-2 transition-all active:scale-95">
-                <i data-lucide="plus-circle"></i> Registrar Biometria
+            <button onclick="salvar()" class="w-full bg-green-600 text-white font-bold py-4 rounded-2xl shadow-lg active:scale-95 transition-all">
+                Salvar Medição
             </button>
+        </div>
+    </div>
 
-            <div class="pt-4">
-                <div class="flex items-center justify-between mb-3 px-1">
-                    <h3 class="text-sm font-bold text-slate-700 flex items-center gap-2">
-                        <i data-lucide="history" class="w-4 h-4"></i> Coletas Recentes
-                    </h3>
-                    <button onclick="exportar()" class="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded-full flex items-center gap-1">
-                        <i data-lucide="download" class="w-3 h-3"></i> Exportar CSV
-                    </button>
-                </div>
-                <div id="listagem" class="space-y-2"></div>
+    <div id="historico" class="tab-content">
+        <div class="bg-white p-6 border-b sticky top-0 z-10 flex justify-between items-center">
+            <div>
+                <h2 class="text-xl font-bold">Histórico</h2>
+                <p class="text-xs text-slate-500">Todas as medições salvas</p>
+            </div>
+            <button onclick="exportar()" class="bg-blue-50 text-blue-600 p-2 rounded-lg">
+                <i data-lucide="download"></i>
+            </button>
+        </div>
+        <div id="lista_completa" class="p-4 space-y-3">
+            </div>
+    </div>
+
+    <div id="ajustes" class="tab-content">
+        <div class="bg-white p-6 border-b">
+            <h2 class="text-xl font-bold">Configurações</h2>
+        </div>
+        <div class="p-4 space-y-4">
+            <div class="bg-white p-4 rounded-2xl border">
+                <h4 class="font-bold text-red-600">Zona de Perigo</h4>
+                <p class="text-xs text-slate-500 mb-4">Isso apaga todos os dados do seu celular.</p>
+                <button onclick="limparTudo()" class="w-full border border-red-200 text-red-600 py-2 rounded-xl text-sm">
+                    Limpar Banco de Dados Local
+                </button>
+            </div>
+            <div class="text-center pt-10">
+                <p class="text-[10px] text-slate-400">Versão 1.0 - UNESP FCAV</p>
             </div>
         </div>
     </div>
 
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t flex justify-around py-3 px-2 z-20">
+        <button onclick="switchTab('coleta')" class="nav-item active flex flex-col items-center">
+            <i data-lucide="plus-square" class="w-6 h-6"></i>
+            <span class="text-[10px] mt-1 font-medium">Coletar</span>
+        </button>
+        <button onclick="switchTab('historico')" class="nav-item flex flex-col items-center text-slate-400">
+            <i data-lucide="database" class="w-6 h-6"></i>
+            <span class="text-[10px] mt-1 font-medium">Dados</span>
+        </button>
+        <button onclick="switchTab('ajustes')" class="nav-item flex flex-col items-center text-slate-400">
+            <i data-lucide="settings" class="w-6 h-6"></i>
+            <span class="text-[10px] mt-1 font-medium">Ajustes</span>
+        </button>
+    </nav>
+
     <script>
         lucide.createIcons();
-        let db = JSON.parse(localStorage.getItem('unesp_bio_db') || '[]');
+        let db = JSON.parse(localStorage.getItem('unesp_data') || '[]');
+
+        function switchTab(tabId) {
+            // Esconde todas as telas
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            // Mostra a tela selecionada
+            document.getElementById(tabId).classList.add('active');
+            
+            // Atualiza cores dos ícones
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active', 'text-green-600'));
+            event.currentTarget.classList.add('active');
+            
+            if(tabId === 'historico') renderHistorico();
+        }
 
         function salvar() {
             const planta = document.getElementById('planta_id').value;
-            if(!planta) return alert("Informe o ID da Planta!");
-
-            const registro = {
+            if(!planta) return alert("Identifique a planta!");
+            
+            const novo = {
                 id: Date.now(),
                 planta,
-                alt: document.getElementById('altura').value || '-',
-                folhas: document.getElementById('folhas').value || '-',
-                mf: document.getElementById('massa_f').value || '-',
-                ms: document.getElementById('massa_s').value || '-',
-                hora: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
+                alt: document.getElementById('altura').value,
+                folhas: document.getElementById('folhas').value,
+                data: new Date().toLocaleDateString()
             };
-
-            db.unshift(registro);
-            localStorage.setItem('unesp_bio_db', JSON.stringify(db));
             
-            // Limpar campos
-            ['planta_id', 'altura', 'folhas', 'massa_f', 'massa_s'].forEach(id => document.getElementById(id).value = '');
-            render();
+            db.unshift(novo);
+            localStorage.setItem('unesp_data', JSON.stringify(db));
+            alert("Medição salva com sucesso!");
+            
+            // Limpa campos
+            document.getElementById('planta_id').value = '';
+            document.getElementById('altura').value = '';
+            document.getElementById('folhas').value = '';
         }
 
-        function render() {
-            const container = document.getElementById('listagem');
-            container.innerHTML = db.map(item => `
-                <div class="bg-white p-3 rounded-xl border border-slate-200 flex justify-between items-center animate-in fade-in slide-in-from-bottom-2">
+        function renderHistorico() {
+            const container = document.getElementById('lista_completa');
+            if(db.length === 0) {
+                container.innerHTML = "<p class='text-center text-slate-400 mt-10 text-sm'>Nenhum dado coletado.</p>";
+                return;
+            }
+            container.innerHTML = db.map(i => `
+                <div class="bg-white p-4 rounded-xl border shadow-sm flex justify-between items-center">
                     <div>
-                        <p class="text-xs font-bold text-slate-800">${item.planta}</p>
-                        <p class="text-[10px] text-slate-400">Alt: ${item.alt}cm | Folhas: ${item.folhas} | MF: ${item.mf}g</p>
+                        <p class="font-bold text-slate-800">${i.planta}</p>
+                        <p class="text-xs text-slate-500">${i.data} | Alt: ${i.alt}cm | Folhas: ${i.folhas}</p>
                     </div>
-                    <span class="text-[10px] font-mono text-slate-400">${item.hora}</span>
+                    <i data-lucide="chevron-right" class="text-slate-300 w-4 h-4"></i>
                 </div>
             `).join('');
+            lucide.createIcons();
         }
 
         function exportar() {
-            if(db.length === 0) return alert("Nenhum dado para exportar!");
-            let csv = "Planta,Altura,Folhas,MassaFresca,MassaSeca\n";
-            db.forEach(i => csv += `${i.planta},${i.alt},${i.folhas},${i.mf},${i.ms}\n`);
-            const blob = new Blob([csv], { type: 'text/csv' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `biometria_${new Date().toLocaleDateString()}.csv`;
-            a.click();
-        }
-
-        render();
-    </script>
-</body>
-</html>
+            let csv = "Data,Planta,Altura,Folhas\n";
+            db.forEach(i => csv += `${i.data},${i.planta},${i.alt},${i.fol
